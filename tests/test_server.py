@@ -157,6 +157,32 @@ def test_policy_requires_session(tmp_path):
     assert store.get_protection() == "all"
 
 
+def test_a_new_device_can_be_left_without_a_password(tmp_path):
+    client, store = _client(tmp_path)
+    assert _verify(client, "POST", "/api/config/v1/x").status_code == 401
+    assert client.post("/api/auth/policy", json={"protection": "off"}).status_code == 200
+    assert store.get_protection() == "off"
+    assert _verify(client, "POST", "/api/config/v1/x").status_code == 200
+
+
+@pytest.mark.parametrize("protection,with_password,value", [
+    ("unset", False, "all"), ("unset", False, "risky"), ("unset", True, "off"),
+    ("risky", True, "off"), ("all", True, "off"), ("off", False, "all"),
+])
+def test_any_other_policy_change_needs_a_session(tmp_path, protection, with_password, value):
+    client, store = _client(tmp_path, protection=protection, with_password=with_password)
+    assert client.post("/api/auth/policy", json={"protection": value}).status_code == 401
+    assert store.get_protection() == protection
+
+
+def test_the_first_answer_must_be_json(tmp_path):
+    # Another website can make a browser send a form, but not JSON.
+    client, store = _client(tmp_path)
+    r = client.post("/api/auth/policy", data='{"protection": "off"}', content_type="text/plain")
+    assert r.status_code == 401
+    assert store.get_protection() == "unset"
+
+
 def test_a_deleted_row_invalidates_the_cookie(tmp_path):
     client, store = _client(tmp_path, protection="risky", with_password=True)
     _, cookie, _ = _login(client)
