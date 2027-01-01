@@ -169,13 +169,19 @@ def create_app(store, tier_map, clock=time.time):
 
     @app.route("/api/auth/policy", methods=["POST"])
     def policy():
+        body = request.get_json(silent=True) or {}
+        value = body.get("protection")
+        # "Not now" at the first question for a password: nobody can have a
+        # session yet, and whoever asks could just as well set the password.
+        first_answer = (value == "off" and store.get_protection() == "unset"
+                        and not store.has_password())
         session = _current_session()
         # protection="off" unprotects the whole device, so this is the most
         # damaging write on this surface -- it takes the same token as logout.
-        if session is None or not _csrf_matches(session, request.headers.get(CSRF_HEADER)):
+        if not first_answer and (
+                session is None
+                or not _csrf_matches(session, request.headers.get(CSRF_HEADER))):
             return jsonify({"status": "error", "message": "authentication required"}), 401
-        body = request.get_json(silent=True) or {}
-        value = body.get("protection")
         try:
             store.set_protection(value)
         except ValueError as e:

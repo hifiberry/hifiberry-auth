@@ -75,6 +75,11 @@ cookie, which is cleared only when a sign-out actually succeeds. `login` cannot
 require one, since it mints the session that would carry it, and `set-password`
 takes the current password instead, which proves more than a token would.
 
+There is one exception: while the policy is `unset` and there is no password,
+`policy` accepts `off` without a session. That is "Not now" in the web
+interface. Nobody can have a session at that point, and anyone could set the
+password just as well.
+
 No `Secure` flag is set on the cookie: HiFiBerryOS is served over plain HTTP on
 the local network. The model protects against unauthenticated API use, not
 against an attacker who can read or modify LAN traffic.
@@ -89,7 +94,7 @@ against an attacker who can read or modify LAN traffic.
 | `/api/auth/set-password` | POST | set/change the password, mints a session |
 | `/api/auth/login` | POST | sign in (rate limited), mints a session |
 | `/api/auth/logout` | POST | end the session (needs a session and a CSRF token) and clear the cookie |
-| `/api/auth/policy` | POST | set the protection policy (needs a session and a CSRF token) |
+| `/api/auth/policy` | POST | set the protection policy (needs a session and a CSRF token, except for the first `off`) |
 | `/api/auth/csrf` | GET | current session's CSRF token |
 
 `GET /_auth/verify` is the internal nginx subrequest target and is not
